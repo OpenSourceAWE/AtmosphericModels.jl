@@ -111,3 +111,63 @@ end
     @test result.exit_code != 0
     @test contains(result.output, "no reply")
 end
+
+"""
+    run_release_from_checkout(; pushed)
+
+Run `bin/release` without `--sha` in a clean `main` checkout, with `sleep`, `julia` and `gh`
+faked. With `pushed=false` the checkout is one commit ahead of its origin. Return its exit code,
+its output and what `gh` posted (`nothing` if it posted nothing).
+"""
+function run_release_from_checkout(; pushed)
+    mktempdir() do box
+        origin, clone, bin_dir = joinpath.(box, ("origin", "clone", "fake_bin"))
+        mkpath.((joinpath(origin, "bin"), bin_dir))
+        run(`git -C $origin init -q -b main`)
+        cp(joinpath(@__DIR__, "..", "bin", "release"), joinpath(origin, "bin", "release"))
+        for name in ("Manifest-v1.13.toml", "Manifest-v1.13.toml.default")
+            write(joinpath(origin, name), "")
+        end
+        commit_release(origin, "0.3.13", "0.3.13", "notes of this release")
+        run(`git clone -q file://$origin $clone`)
+        pushed || commit_release(clone, "0.3.14", "0.3.14", "notes of an unpushed release")
+
+        gh_log, comments = joinpath.(box, ("gh.log", "comments.json"))
+        write(comments, "[$REGISTERED_REPLY]")
+        write(joinpath(bin_dir, "gh"), """
+              #!/bin/bash
+              if [[ " \$* " == *" -f "* ]]; then
+                  printf '%s\\n' "\$@" > $gh_log
+                  echo '$POSTED_COMMENT_ID https://example.com/posted'
+              else
+                  while [ "\$1" != --jq ]; do shift; done
+                  jq -r "\$2" $comments
+              fi
+              """)
+        write(joinpath(bin_dir, "sleep"), "#!/bin/bash\n")
+        write(joinpath(bin_dir, "julia"), "#!/bin/bash\necho julia version 1.13.5\n")
+        chmod.(joinpath.(bin_dir, ("gh", "sleep", "julia")), 0o755)
+
+        cmd = addenv(`$(joinpath(clone, "bin", "release")) --yes`,
+                     "PATH" => "$bin_dir:$(ENV["PATH"])")
+        output = IOBuffer()
+        process = run(pipeline(ignorestatus(Cmd(cmd; dir=clone));
+                               stdout=output, stderr=output))
+        gh_args = isfile(gh_log) ? read(gh_log, String) : nothing
+        return (; exit_code=process.exitcode, output=String(take!(output)), gh_args)
+    end
+end
+
+@testset "bin/release without --sha comments on issue 1" begin
+    result = run_release_from_checkout(pushed=true)
+    @test result.exit_code == 0
+    @test contains(result.gh_args, "repos/{owner}/{repo}/issues/1/comments")
+    @test contains(result.gh_args, "notes of this release")
+end
+
+@testset "bin/release without --sha refuses a commit that is not the tip of main" begin
+    result = run_release_from_checkout(pushed=false)
+    @test result.exit_code != 0
+    @test contains(result.output, "not the tip of 'main'")
+    @test result.gh_args === nothing
+end

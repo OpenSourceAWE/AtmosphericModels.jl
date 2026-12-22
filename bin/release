@@ -2,16 +2,17 @@
 # SPDX-FileCopyrightText: 2026 Uwe Fechner
 # SPDX-License-Identifier: MIT
 
-# Register a commit with JuliaRegistrator, by commenting on that commit. Exits 0 once
-# JuliaRegistrator has answered that comment with a registration pull request.
+# Register a release with JuliaRegistrator, by commenting on issue #1, or with --sha on that
+# commit. Exits 0 once JuliaRegistrator has answered with a registration pull request.
 #
 # Usage:  bin/release [--yes] [--sha <commit>]
 #
 #   --sha <commit>  register that commit, from anywhere inside a clone of this repository
 #   --yes           do not ask for confirmation
 #
-# Without --sha it registers HEAD of a clean main checkout whose manifest matches the tracked
-# default. The release notes are the top release section of the commit's CHANGELOG.md.
+# Without --sha it registers HEAD of a clean main checkout that is the tip of main on GitHub and
+# whose manifest matches the tracked default. The release notes are the top release section of the
+# commit's CHANGELOG.md.
 
 set -euo pipefail
 
@@ -42,6 +43,13 @@ check_checkout() {
         exit 1
     fi
 
+    # A comment on an issue registers the tip of main on GitHub.
+    git fetch --quiet origin main
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+        echo "Error: HEAD is not the tip of 'main' on GitHub. Please push or pull first." >&2
+        exit 1
+    fi
+
     # A fresh install copies the .default over, so it must be what was tested.
     julia_version=$(julia --version | awk '{print $3}')
     MANIFEST="Manifest-v${julia_version%.*}.toml"
@@ -57,9 +65,9 @@ check_checkout() {
     fi
 }
 
-# Print JuliaRegistrator's first reply after comment $1 on the commit, if it has replied.
+# Print JuliaRegistrator's first reply after comment $1, if it has replied.
 registrator_reply() {
-    gh api "repos/{owner}/{repo}/commits/$sha/comments?per_page=100" --jq \
+    gh api --paginate "$comments?per_page=100" --jq \
         "[.[] | select(.user.login == \"JuliaRegistrator\" and .id > $1)][0].body // empty"
 }
 
@@ -67,6 +75,10 @@ if [ -z "$sha" ]; then
     cd "$(dirname "$0")/.."
     check_checkout
     sha=$(git rev-parse HEAD)
+    comments="repos/{owner}/{repo}/issues/1/comments"
+else
+    # A comment on an issue would register the tip of main rather than this commit.
+    comments="repos/{owner}/{repo}/commits/$sha/comments"
 fi
 
 git cat-file -e "$sha^{commit}" 2> /dev/null || git fetch --quiet origin "$sha"
@@ -116,8 +128,7 @@ if [ "$assume_yes" != true ]; then
 fi
 
 body=$(printf '@JuliaRegistrator register\n\nRelease notes:\n\n%s\n' "$release_notes")
-# A comment on an issue would register the default branch's tip rather than this commit.
-read -r comment_id url < <(gh api "repos/{owner}/{repo}/commits/$sha/comments" -f body="$body" \
+read -r comment_id url < <(gh api "$comments" -f body="$body" \
     --jq '"\(.id) \(.html_url)"')
 
 echo ""

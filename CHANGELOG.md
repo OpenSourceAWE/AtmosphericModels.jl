@@ -27,7 +27,7 @@
 - `bin/run_julia` starts the default Julia version only if the repo has a default manifest for it.
   Otherwise it starts Julia 1.13, or 1.14 if only that one was installed with `bin/install`.
   `JULIAUP_CHANNEL` overrides the choice.
-- `bin/release` takes `--yes` and `--sha <commit>`, and with `--sha` works from a copy of the script in any clone. It registers by commenting on the commit rather than on issue #1, so it always registers that exact commit, and it exits 0 only once JuliaRegistrator has answered with a registration pull request.
+- `bin/release` takes `--yes` and `--sha <commit>`, and with `--sha` works from a copy of the script in any clone. With `--sha` it comments on that commit, so that it registers exactly that commit; without it, it comments on issue #1 as before, and requires `HEAD` to be the tip of `main` on GitHub. It exits 0 only once JuliaRegistrator has answered with a registration pull request.
 
 ## AtmosphericModels v0.3.13 2026-11-08
 
