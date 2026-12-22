@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- `calc_wind_factor` for the `EXPLOG` profile law takes two logarithms instead of three. The
+  results agree to rounding.
+
 ### Fixed
 
 - `bin/release` takes `--yes` and `--sha <commit>`, and with `--sha` works from a copy of the script in any clone. It registers by commenting on the commit rather than on issue #1, so it always registers that exact commit, and it exits 0 only once JuliaRegistrator has answered with a registration pull request.
