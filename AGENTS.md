@@ -30,24 +30,30 @@ axes; the `.npz` stores only `u`, `v`, `w` and `param`, so the axes are rebuilt,
 
 ## Architecture
 
-### Single small module, two files
+### Single small module, three files
 
 `src/AtmosphericModels.jl` defines the module, the `AtmosphericModel`/`WindField` structs, the
 `ProfileLaw` enum (`CONSTANT=0`/`EXP=1`/`LOG=2`/`EXPLOG=3`/`CUSTOM_LOG=4`/`CUSTOM_EXP=5`/
 `CUSTOM_JET=6`), `calc_rho`, `calc_wind_factor`, and the custom-profile fits
-(`custom_log`/`custom_exp`/`custom_jet`), then `include`s `src/windfield.jl` for everything
+(`custom_log`/`custom_exp`/`custom_jet`). It `include`s `src/settings.jl` for `AMSettings` and the
+union `AtmosphereSettings = Union{Settings, AMSettings}`, and `src/windfield.jl` for everything
 turbulence-related (`get_wind`, `get_wind!`, `calc_turbulent_wind`, `new_windfield`,
 `new_windfields`, `create_windfield`, `create_grid`, `load`/`save` of `.npz` wind-field files).
-There is no submodule split — both files contribute to the same `AtmosphericModels` module.
-`calc_turbulent_wind(am, pos, t; upwind_dir)` — which returns the wind vector at the kite plus the
-one at half its height for the tether — moved here from `KiteModels.jl` in Feb 2026; `KiteModels`'
-`set_v_wind_ground!` is its only caller in the family.
+There is no submodule split — all three files contribute to the same `AtmosphericModels` module.
+`calc_turbulent_wind(am, pos, t; upwind_dir, interpolate)` — which returns the wind vector at the kite plus the
+one at half its height for the tether — moved here from `KiteModels.jl` in Feb 2026; `KiteModels`
+(`set_v_wind_ground!`, through a wrapper of the same name) and `V3Kite` call it.
 
-- `AtmosphericModel(set::Settings; nowindfield=false)` — the constructor. If
+- `AtmosphericModel(set::Union{Settings, AMSettings}; nowindfield=false)` — the constructor. It stores
+  `set` itself, not a copy, as `am.set`. If
   `set.use_turbulence > 0` and `nowindfield=false`, it eagerly loads (or generates, if missing) a
   `WindField` for `set.v_wind`. That throws if it cannot: `check_windfield_settings` validates the
   `environment.*` keys a field needs first, and nothing is swallowed. Precomputes `rho_zero_temp` from `set.temp_ref`/`set.rho_0`; call
   `clear(am)` after mutating `set.temp_ref` to recompute it (see `test/runtests.jl` for the pattern).
+- `AMSettings` — the `environment:` fields of `KiteUtils.Settings` on their own, for packages that need
+  only the atmosphere. A setting that this package newly reads must be added here too, with the name,
+  unit and default it has in `KiteUtils.Settings`; `test/test_am_settings.jl` compares the values
+  of the fields that exist here, but does not notice a missing one.
 - `WindField` — an immutable `@kwdef struct` holding the turbulence grid (`u`,`v`,`w` 3D arrays,
   `x`,`y`,`z` axes) plus a custom `Base.getproperty` that synthesizes `x_range`/`y_range` from the
   stored min/max fields. Its `v_wind_gnd` records which `set.v_wind_gnds` entry the field was
@@ -84,9 +90,12 @@ latter is `data/settings_nearshore.yaml`, selected by `data/system_nearshore.yam
 `system.yaml` selects which settings file is active. `heights`/`speeds` are only read by the
 `CUSTOM_*` profile laws. Turbulence-specific keys (`v_wind_gnds`,
 `avg_height`, `rel_turbs`, `i_ref`, `v_ref`, `grid`, `height_step`, `grid_step`) are only needed when
-`use_turbulence > 0`; with `use_turbulence == 0` no wind field is loaded at all. `Settings` objects
-come from `KiteUtils`, not this package — load with `set_data_path(...)` +
-`load_settings("system.yaml"; relax=true)`.
+`use_turbulence > 0`; with `use_turbulence == 0` no wind field is loaded at all. There are two ways to
+load the settings:
+
+- `Settings` comes from `KiteUtils`: `set_data_path(...)` + `load_settings("system.yaml"; relax=true)`.
+- `AMSettings(file)` reads the `environment:` section of any yaml file, without a `system.yaml`. It
+  applies `use_wind_vec` and rejects an invalid `profile_law`, as `load_settings` does.
 
 ## Development commands
 
@@ -103,8 +112,9 @@ Workspace-based like the sibling packages: `Project.toml` declares
   include("test/runtests.jl")
   ```
   Unlike `KiteModels.jl`, this is a flat script (no directory walk over `test-*.jl` files) — it
-  loads `data/system.yaml`, builds one shared `am`, includes `test_windfield.jl` and
-  `test_custom_profiles.jl`, then runs the `calc_wind_factor`/`calc_rho` testsets inline. To run just
+  loads `data/system.yaml`, builds one shared `am`, includes `test_windfield.jl`,
+  `test_custom_profiles.jl`, `test_am_settings.jl` and (not on Windows) `test_release.jl`, which tests
+  `bin/release`, then runs the `calc_wind_factor`/`calc_rho` testsets inline. To run just
   the windfield tests, include `test/test_windfield.jl` directly (after setting up `am` as
   `runtests.jl` does).
 - **Run examples**: `include("examples/menu.jl")` for the interactive menu (options include
@@ -120,6 +130,14 @@ Workspace-based like the sibling packages: `Project.toml` declares
   annotation defaults); run via `bin/reuse_lint`, which tries `pipx run reuse lint` and falls back to
   a plain `reuse`/`python3 -m reuse` if pipx is missing or broken.
 - **Cut a release**: `./bin/release` — takes the top section of the commit's `CHANGELOG.md` as release notes, posts them as a `@JuliaRegistrator` comment on that commit, and exits 0 once JuliaRegistrator has answered with a registration pull request. Without arguments it registers `HEAD` of a clean `main` checkout; `--sha <commit>` registers that commit from any clone and skips those checkout checks; `--yes` skips the confirmation.
+
+## Continuous integration
+
+- `.github/workflows/CI.yml` runs the REUSE lint, the tests on Linux (Julia 1.12 and 1.13) and Windows,
+  and the documentation build with its doctests.
+- `.github/workflows/CI-macOS.yml` runs the tests on macOS. It is a separate workflow because GitHub
+  often has no macOS runner free and then fails the whole workflow run; `continue-on-error` does not
+  prevent that. If the job "was not acquired by Runner", the code is not the cause: rerun it.
 
 ## Coding style
 
