@@ -4,8 +4,7 @@
 
 ### Changed
 
-- `calc_wind_factor` for the `EXPLOG` profile law takes two logarithms instead of three. The
-  results agree to rounding.
+- `calc_wind_factor` for the `EXPLOG` profile law takes two logarithms instead of three. The results agree to rounding.
 
 ### Fixed
 
