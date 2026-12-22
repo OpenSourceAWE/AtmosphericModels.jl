@@ -7,21 +7,24 @@ if [[ $(basename $(pwd)) == "bin" ]]; then
 fi
 export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
 
-# Use a Julia version this repo has a manifest for, whatever the juliaup default is: 1.13, or
+# Use the default Julia version if this repo has a default manifest for it. Otherwise use 1.13, or
 # 1.14 if only that one was installed with bin/install. JULIAUP_CHANNEL overrides the choice;
 # a julia that was not installed with juliaup ignores it.
 if [[ -z ${JULIAUP_CHANNEL:-} ]]; then
-    JULIAUP_CHANNEL=1.13
-    if [[ ! -f Manifest-v1.13.toml && -f Manifest-v1.14.toml ]]; then
-        JULIAUP_CHANNEL=1.14
-        # The channel 1.14+opt is the same Julia version and uses the same manifest.
-        channels=$(juliaup status 2> /dev/null | awk '{print ($1 == "*") ? $2 : $1}')
-        if ! grep -qxF "1.14" <<< "$channels" && grep -qxF "1.14+opt" <<< "$channels"; then
-            JULIAUP_CHANNEL=1.14+opt
+    default_version=$(julia --version | awk '{split($3, v, "."); print v[1] "." v[2]}')
+    if [[ ! -f Manifest-v${default_version}.toml.default ]]; then
+        JULIAUP_CHANNEL=1.13
+        if [[ ! -f Manifest-v1.13.toml && -f Manifest-v1.14.toml ]]; then
+            JULIAUP_CHANNEL=1.14
+            # The channel 1.14+opt is the same Julia version and uses the same manifest.
+            channels=$(juliaup status 2> /dev/null | awk '{print ($1 == "*") ? $2 : $1}')
+            if ! grep -qxF "1.14" <<< "$channels" && grep -qxF "1.14+opt" <<< "$channels"; then
+                JULIAUP_CHANNEL=1.14+opt
+            fi
         fi
+        export JULIAUP_CHANNEL
     fi
 fi
-export JULIAUP_CHANNEL
 
 if [[ $# -gt 0 ]]; then
     JULIA_ARGS=("$@")
