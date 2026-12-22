@@ -104,6 +104,9 @@ Workspace-based like the sibling packages: `Project.toml` declares
 
 - **Install/setup**: `./bin/install` (juliaup) installs the tracked `Manifest-v<major>.toml.default`;
   `-y` runs it without a terminal, `--update` runs `Pkg.update` on the live manifest, `-h` lists these.
+- **Update the default manifests**: `./bin/update_default_manifests` updates all packages and runs the
+  tests under each Julia version that has a tracked default manifest, and commits the new defaults only
+  if all tests pass. For developers, before a release; `-y` skips the confirmation.
 - **Launch a dev REPL**: `./bin/run_julia` (defaults to `using KiteUtils: menu`; forwards script args
   if given).
 - **Run the test suite** (project = `test/`):
@@ -133,7 +136,7 @@ Workspace-based like the sibling packages: `Project.toml` declares
 
 ## Continuous integration
 
-- `.github/workflows/CI.yml` runs the REUSE lint, the tests on Linux (Julia 1.12 and 1.13) and Windows,
+- `.github/workflows/CI.yml` runs the REUSE lint, the tests on Linux (Julia 1.13 and 1.14) and Windows,
   and the documentation build with its doctests.
 - `.github/workflows/CI-macOS.yml` runs the tests on macOS. It is a separate workflow because GitHub
   often has no macOS runner free and then fails the whole workflow run; `continue-on-error` does not

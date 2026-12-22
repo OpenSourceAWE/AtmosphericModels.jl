@@ -6,15 +6,25 @@
 
 - `new_windfield` takes an `rng` keyword, so that a caller can generate independent
   turbulence realizations; the default, `StableRNG(1234)`, gives the field it always gave.
+- Support Julia 1.14: `bin/install` offers 1.14 and 1.14+opt, `Manifest-v1.14.toml.default` is the
+  tracked default manifest for it, and CI tests it on Ubuntu, with its release candidate until
+  1.14.0 is out.
+- `bin/update_default_manifests` updates all packages and runs the tests under each supported Julia
+  version. Only if all tests pass, it commits the new default manifests.
 
 ### Changed
 
 - `calc_wind_factor` for the `EXPLOG` profile law takes two logarithms instead of three. The
   results agree to rounding.
 
+### Removed
+
+- Dropped support for Julia 1.12: the compat bound is `julia = "1.13, 1.14"`, `bin/install` no longer
+  offers it, `Manifest-v1.12.toml.default` is no longer tracked, and CI no longer tests it.
+
 ### Fixed
 
-- `bin/run_julia` starts Julia 1.13, or 1.12 if only that one was installed with `bin/install`,
+- `bin/run_julia` starts Julia 1.13, or 1.14 if only that one was installed with `bin/install`,
   instead of the juliaup default, for which the repo may have no manifest. `JULIAUP_CHANNEL`
   overrides the choice.
 - `bin/release` takes `--yes` and `--sha <commit>`, and with `--sha` works from a copy of the script in any clone. It registers by commenting on the commit rather than on issue #1, so it always registers that exact commit, and it exits 0 only once JuliaRegistrator has answered with a registration pull request.
