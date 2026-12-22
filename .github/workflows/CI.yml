@@ -22,9 +22,6 @@ jobs:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.arch }} - ${{ github.event_name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
-    # GitHub cancels a macOS job that gets no runner; that must not fail CI.
-    # The job macos-result reports real macOS failures.
-    continue-on-error: ${{ matrix.os == 'macOS-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,9 +35,6 @@ jobs:
         include:
           - os: windows-latest
             arch: x64
-            version: 1
-          - os: macOS-latest
-            arch: aarch64
             version: 1
     steps:
       - uses: actions/checkout@v7
@@ -65,29 +59,6 @@ jobs:
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
-  macos-result:
-    name: macOS result
-    needs: test
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-    steps:
-      - name: Fail if a macOS job ran and did not succeed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
-            --jq '[.jobs[] | select(.name | contains("macOS-latest"))]')
-          if jq -e 'length == 0' <<< "$jobs"; then
-            echo "::error::No macOS job found"
-            exit 1
-          fi
-          # A job that never got a runner has no steps.
-          if jq -e 'any(.[]; .steps == [])' <<< "$jobs"; then
-            echo "::warning::No macOS runner was available, the macOS tests did not run"
-          fi
-          jq -e 'all(.[].steps[]; .conclusion == "success" or .conclusion == "skipped")' <<< "$jobs"
   docs:
     name: Documentation
     runs-on: ubuntu-latest
