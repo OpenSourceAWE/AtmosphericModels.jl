@@ -120,7 +120,7 @@ run instead of the wrong one being loaded silently. Files written before the dig
 their old name and are still used, but cannot be checked against the current settings — delete them
 to have a checked one generated.
 
-### Several realizations of the turbulence
+## Several realizations of the turbulence
 
 By default, the random phases of a wind field always come from `StableRNG(1234)`, so every simulation
 at the same ground wind speed sees the same gusts. For an ensemble of simulations, e.g. for a fatigue
