@@ -62,12 +62,14 @@ if [[ $assume_yes == false ]]; then
         exit 1
     fi
     echo "Which Julia version do you want to use?"
-    echo "  1) Julia 1.12"
-    echo "  2) Julia 1.13"
-    read -rp "Enter 1 or 2 [default: 2]: " julia_choice
+    echo "  1) Julia 1.13"
+    echo "  2) Julia 1.14"
+    echo "  3) Julia 1.14+opt"
+    read -rp "Enter 1, 2 or 3 [default: 1]: " julia_choice
     case "${julia_choice}" in
-        1)     channel="1.12" ;;
-        2|"")  channel="1.13" ;;
+        1|"")  channel="1.13" ;;
+        2)     channel="1.14" ;;
+        3)     channel="1.14+opt" ;;
         *)     echo "Error: invalid choice '${julia_choice}'." >&2; exit 1 ;;
     esac
     juliaup add "${channel}"

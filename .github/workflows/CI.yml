@@ -26,13 +26,17 @@ jobs:
       fail-fast: false
       matrix:
         version:
-          - '1.12'
           - '1.13'
         os:
           - ubuntu-latest
         arch:
           - x64
         include:
+          # 1.14 has no release yet: `prerelease` lets setup-julia take its release candidate.
+          - os: ubuntu-latest
+            arch: x64
+            version: '1.14'
+            prerelease: true
           - os: windows-latest
             arch: x64
             version: 1
@@ -42,6 +46,7 @@ jobs:
         with:
           version: ${{ matrix.version }}
           arch: ${{ matrix.arch }}
+          include-all-prereleases: ${{ matrix.prerelease == true }}
       - uses: actions/cache@v6
         env:
           cache-name: cache-artifacts

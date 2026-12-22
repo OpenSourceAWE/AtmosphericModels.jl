@@ -133,7 +133,7 @@ Workspace-based like the sibling packages: `Project.toml` declares
 
 ## Continuous integration
 
-- `.github/workflows/CI.yml` runs the REUSE lint, the tests on Linux (Julia 1.12 and 1.13) and Windows,
+- `.github/workflows/CI.yml` runs the REUSE lint, the tests on Linux (Julia 1.13 and 1.14) and Windows,
   and the documentation build with its doctests.
 - `.github/workflows/CI-macOS.yml` runs the tests on macOS. It is a separate workflow because GitHub
   often has no macOS runner free and then fails the whole workflow run; `continue-on-error` does not

@@ -8,12 +8,17 @@ fi
 export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
 
 # Use a Julia version this repo has a manifest for, whatever the juliaup default is: 1.13, or
-# 1.12 if only that one was installed with bin/install. JULIAUP_CHANNEL overrides the choice;
+# 1.14 if only that one was installed with bin/install. JULIAUP_CHANNEL overrides the choice;
 # a julia that was not installed with juliaup ignores it.
 if [[ -z ${JULIAUP_CHANNEL:-} ]]; then
     JULIAUP_CHANNEL=1.13
-    if [[ ! -f Manifest-v1.13.toml && -f Manifest-v1.12.toml ]]; then
-        JULIAUP_CHANNEL=1.12
+    if [[ ! -f Manifest-v1.13.toml && -f Manifest-v1.14.toml ]]; then
+        JULIAUP_CHANNEL=1.14
+        # The channel 1.14+opt is the same Julia version and uses the same manifest.
+        channels=$(juliaup status 2> /dev/null | awk '{print ($1 == "*") ? $2 : $1}')
+        if ! grep -qxF "1.14" <<< "$channels" && grep -qxF "1.14+opt" <<< "$channels"; then
+            JULIAUP_CHANNEL=1.14+opt
+        fi
     fi
 fi
 export JULIAUP_CHANNEL
