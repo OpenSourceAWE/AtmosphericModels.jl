@@ -120,6 +120,32 @@ run instead of the wrong one being loaded silently. Files written before the dig
 their old name and are still used, but cannot be checked against the current settings — delete them
 to have a checked one generated.
 
+## Several realizations of the turbulence
+
+By default, the random phases of a wind field always come from `StableRNG(1234)`, so every simulation
+at the same ground wind speed sees the same gusts. For an ensemble of simulations, e.g. for a fatigue
+study, pass a different `rng` to [`new_windfield`](@ref) for each member:
+```julia
+using AtmosphericModels, KiteUtils, StableRNGs
+
+set_data_path("data")
+set = load_settings("system.yaml"; relax=true)
+v_wind_gnd = 5.324 # the entry of set.v_wind_gnds that is closest to set.v_wind
+
+winds = map(1:3) do seed
+    set_windfield_path!(joinpath("windfields", "seed_$seed"))
+    am = AtmosphericModel(set; nowindfield=true)
+    new_windfield(am, v_wind_gnd; rng=StableRNG(seed))
+    am = AtmosphericModel(set) # loads the field of this seed
+    get_wind(am, 0.0, 0.0, 100.0, 0.0) # x, y, z [m] and time [s]
+end
+set_windfield_path!("") # back to the default directory
+```
+The file name does not contain the seed. Therefore each seed needs a directory of its own; in a
+shared directory the next field would overwrite the previous one. Each file is as large as described
+above. `new_windfield` always generates the field anew. To reuse the stored fields later, call
+[`set_windfield_path!`](@ref) with the directory of the seed and then `AtmosphericModel(set)`.
+
 ## References
 
 **Fechner 2015** Fechner, U., Vlugt, R. V. D., Schreuder, E. & Schmehl, R. (2015). Dynamic Model of
