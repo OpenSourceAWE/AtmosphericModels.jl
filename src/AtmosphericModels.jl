@@ -236,8 +236,11 @@ end
 @inline function calc_wind_factor(s::AM, height, ::Type{Val{3}}); calc_wind_factor3(s, height); end
 @inline function calc_wind_factor3(s::AM, height)
     K = 1.0
-    log1 = log(height / s.set.z0) / log(s.set.h_ref / s.set.z0)
-    exp1 = exp(s.set.alpha * log(height/s.set.h_ref))
+    log_height = log(height / s.set.z0)
+    log_ref = log(s.set.h_ref / s.set.z0)
+    log1 = log_height / log_ref
+    # log(height/h_ref), without a third logarithm
+    exp1 = exp(s.set.alpha * (log_height - log_ref))
     log1 +  K * (log1 - exp1)
 end
 

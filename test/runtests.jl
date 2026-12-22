@@ -27,6 +27,12 @@ Sys.iswindows() || include("test_release.jl")  # bin/release is a bash script
         @test calc_wind_factor(am, 100.0, Int(law)) ≈ calc_wind_factor(am, 100.0, Val{Int(law)})
     end
 
+    # EXPLOG is twice the LOG factor minus the EXP factor
+    for height in (1.0, 6.0, 100.0, 500.0)
+        @test calc_wind_factor(am, height, Int(EXPLOG)) ≈
+            2 * calc_wind_factor(am, height, Int(LOG)) - calc_wind_factor(am, height, Int(EXP))
+    end
+
     # default profile_law argument falls back to am.set.profile_law
     @test calc_wind_factor(am, 100.0) == calc_wind_factor(am, 100.0, am.set.profile_law)
 
