@@ -1,0 +1,104 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Uwe Fechner
+# SPDX-License-Identifier: MIT
+
+set -eu
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+
+usage() {
+    cat <<'USAGE'
+Usage: bin/update_default_manifests [-y] [-h|--help]
+
+Update every package to its latest version, separately for each Julia version
+that has a tracked Manifest-v<version>.toml.default, and run the tests under each
+of them. Only if all tests pass are the updated manifests copied to the tracked
+defaults and committed; if any test fails, the script terminates and leaves the
+defaults alone. The manifests in use, Manifest-v<version>.toml, are overwritten
+in any case; bin/install restores them from the defaults.
+
+Every one of those Julia versions has to be installed with juliaup, either as the
+channel <version> or, if that one is missing, as <version>+opt.
+
+  -y          do not ask before updating, testing and committing
+  -h, --help  show this message
+USAGE
+}
+
+assume_yes=false
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -y) assume_yes=true ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "update_default_manifests: unknown option $1" >&2; usage >&2; exit 1 ;;
+    esac
+    shift
+done
+
+versions=()
+for default in Manifest-v*.toml.default; do
+    [ -f "$default" ] || continue
+    version=${default#Manifest-v}
+    versions+=("${version%.toml.default}")
+done
+if [ ${#versions[@]} -eq 0 ]; then
+    echo "update_default_manifests: no Manifest-v<version>.toml.default here." >&2
+    exit 1
+fi
+
+# The juliaup channel to use for each entry of versions
+installed=$(juliaup status 2>/dev/null | awk '{print ($1 == "*") ? $2 : $1}')
+channels=()
+missing=()
+for version in "${versions[@]}"; do
+    if grep -qxF "$version" <<< "$installed"; then
+        channels+=("$version")
+    elif grep -qxF "$version+opt" <<< "$installed"; then
+        channels+=("$version+opt")
+    else
+        missing+=("$version")
+    fi
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    echo "update_default_manifests: no Julia ${missing[*]} on this machine;" \
+         "juliaup add what is missing." >&2
+    exit 1
+fi
+
+if ! $assume_yes; then
+    read -r -p "Update every package, test and commit the defaults of ${versions[*]}? [y/N] " \
+        reply
+    case "$reply" in
+        [yY]*) ;;
+        *) echo "update_default_manifests: nothing updated."; exit 1 ;;
+    esac
+fi
+
+export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
+
+for i in "${!versions[@]}"; do
+    version=${versions[$i]}
+    channel=${channels[$i]}
+    # Pkg resolves into Manifest.toml unless the versioned name is already a file
+    : > "Manifest-v$version.toml"
+    echo "update_default_manifests: updating and testing under Julia $channel"
+    # Pkg is loaded before the project is activated, see the KiteUtils page "Repository scripts"
+    julia "+$channel" --startup-file=no -e 'using Pkg; Pkg.activate("."); Pkg.update()'
+    if ! julia "+$channel" --startup-file=no --project -e 'using Pkg; Pkg.test()'; then
+        echo "update_default_manifests: tests failed under Julia $channel;" \
+             "the defaults are unchanged." >&2
+        exit 1
+    fi
+done
+
+defaults=()
+for version in "${versions[@]}"; do
+    cp "Manifest-v$version.toml" "Manifest-v$version.toml.default"
+    defaults+=("Manifest-v$version.toml.default")
+done
+
+if git diff --quiet HEAD -- "${defaults[@]}"; then
+    echo "update_default_manifests: the defaults are already up to date."
+    exit 0
+fi
+git commit -m "update the default manifests" -- "${defaults[@]}"

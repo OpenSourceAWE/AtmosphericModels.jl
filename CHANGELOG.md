@@ -9,6 +9,8 @@
 - Support Julia 1.14: `bin/install` offers 1.14 and 1.14+opt, `Manifest-v1.14.toml.default` is the
   tracked default manifest for it, and CI tests it on Ubuntu, with its release candidate until
   1.14.0 is out.
+- `bin/update_default_manifests` updates all packages and runs the tests under each supported Julia
+  version. Only if all tests pass, it commits the new default manifests.
 
 ### Changed
 
