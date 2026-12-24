@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `calc_wind_factor` with the profile law as an integer, or left out, returns 1.0 if `set.v_wind` is
+  zero, instead of evaluating the profile law. The fitted `CUSTOM_*` laws divided by zero there.
+
 ## AtmosphericModels v0.3.14 2026-12-22
 
 ### Added
