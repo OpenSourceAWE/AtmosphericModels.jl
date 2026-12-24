@@ -36,6 +36,17 @@ Sys.iswindows() || include("test_release.jl")  # bin/release is a bash script
     # default profile_law argument falls back to am.set.profile_law
     @test calc_wind_factor(am, 100.0) == calc_wind_factor(am, 100.0, am.set.profile_law)
 
+    # without wind the factor is 1.0 for every profile law
+    v_wind = am.set.v_wind
+    try
+        am.set.v_wind = 0.0
+        for law in instances(ProfileLaw)
+            @test calc_wind_factor(am, 100.0, Int(law)) === 1.0
+        end
+    finally
+        am.set.v_wind = v_wind
+    end
+
     # an out-of-range profile_law must raise a DomainError
     @test_throws DomainError calc_wind_factor(am, 6.0, -1)
     @test_throws DomainError calc_wind_factor(am, 6.0, 7)

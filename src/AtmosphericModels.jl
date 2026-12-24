@@ -389,9 +389,11 @@ Calculates the wind factor at a given `height` using the specified wind profile 
   Defaults to `am.set.profile_law`.
 
 # Returns
-- The wind factor at the specified height as determined by the chosen profile law.
+- The wind factor at the specified height as determined by the chosen profile law. It is 1.0
+  if `am.set.v_wind` is zero: there is no wind to scale, so the profile law is not evaluated.
 """
 @inline function calc_wind_factor(am::AM, height, profile_law::Int64=am.set.profile_law)
+    iszero(am.set.v_wind) && return one(float(height))  # no wind to scale
     if profile_law == 0
         1.0
     elseif profile_law == 1
