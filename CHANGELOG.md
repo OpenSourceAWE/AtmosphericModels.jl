@@ -1,5 +1,11 @@
 # Changelog
 
+## AtmosphericModels v0.3.15 2026-12-28
+
+### Changed
+
+- Allow KiteUtils 0.15 next to 0.12, 0.13 and 0.14. This package does not use a heading or a course, so the new sign of both does not reach it.
+
 ## AtmosphericModels v0.3.14 2026-12-22
 
 ### Added
